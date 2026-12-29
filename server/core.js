@@ -127,7 +127,7 @@ function guardAdmin(req, res) {
 }
 
 // ---- the launch book: listed coins and open launch sessions, one file per network ----
-// Coins launched by visitors from /transmit go in their own book, so they never become the site's own coin (the first eye).
+// Coins launched by visitors from /transmit go in their own book, so they never become the site's own coin (the first tower).
 const bookFile = (c, pub) => path.join(DATA_DIR, (pub ? 'public-' : 'launches-') + c.cluster + '.json');
 function loadBook(c, pub) {
   let d; try { d = JSON.parse(fs.readFileSync(bookFile(c, pub), 'utf8')); } catch (e) { d = {}; }
@@ -152,7 +152,7 @@ const store = (name) => ({
   drop() { try { fs.unlinkSync(path.join(DATA_DIR, name)); } catch (e) { /* not there */ } },
 });
 // A secret kept with the data, for signing sessions and hashing visitor ids.
-const SECRET = (() => { const f = path.join(DATA_DIR, 'pool-secret'); try { return fs.readFileSync(f, 'utf8').trim(); } catch (e) { const s = crypto.randomBytes(32).toString('hex'); try { fs.writeFileSync(f, s, { mode: 0o600 }); } catch (e2) { /* memory only */ } return s; } })();
+const SECRET = (() => { const f = path.join(DATA_DIR, 'city-secret'); try { return fs.readFileSync(f, 'utf8').trim(); } catch (e) { const s = crypto.randomBytes(32).toString('hex'); try { fs.writeFileSync(f, s, { mode: 0o600 }); } catch (e2) { /* memory only */ } return s; } })();
 setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] > 3600000) hits.delete(k); }, 600000).unref();
 
 module.exports = { DATA_DIR, META_DIR, IMG_DIR, PUBLIC, DIST, B58_RE, SIG_RE, env, b58env, cfg, devnetRpc, rpcUrl, platformFor, venueOf, text, b58decode, verifySignature, limited, clientIp, BASE_HEADERS, send, readBody, jsonBody, baseUrl, adminOpen, adminOk, guardAdmin, loadBook, saveBook, nextId, esc, hostOf, off, on, BAD_NAME, store, SECRET };

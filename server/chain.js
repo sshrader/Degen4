@@ -190,7 +190,7 @@ async function coinChain(rpc, mint, dev, url, program) {
     const sc = await attempt('launch', () => launchScan(rpc, mint, dev));
     if (sc) {
       const held = out.holders ? out.holders.filter((h) => h.owner && sc.wallets.includes(h.owner)) : [];
-      out.launch = { capped: !!sc.capped, early: sc.early || 0, wallets: sc.wallets ? sc.wallets.length : 0, checked: sc.checked || 0, heldPct: held.reduce((a, h) => a + h.pct, 0), heldCount: held.length };
+      out.launch = { capped: !!sc.capped, early: sc.early || 0, wallets: sc.wallets ? sc.wallets.length : 0, checked: sc.checked || 0, heldPct: held.reduce((a, h) => a + h.pct, 0), heldCount: held.length, list: sc.wallets || [] };
     }
   }
 

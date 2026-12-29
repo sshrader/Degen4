@@ -1,5 +1,5 @@
 'use strict';
-// Going on the air: sign in, save the coin's details, then read the launch back from the chain before it is fed to the thing in the pool.
+// Going on the air: sign in, save the coin's details, then read the launch back from the chain before it gets a tower.
 // Nothing here can sign or move anything; every transaction is built and approved in the visitor's own wallet.
 const fs = require('fs');
 const path = require('path');
@@ -11,15 +11,15 @@ const CHALLENGE_TTL = 5 * 60 * 1000;
 const HOLD_TTL = 15 * 60 * 1000;
 const RETRY_MS = Number(process.env.LAUNCH_RETRY_MS) || 1500;
 
-// pool: { isOpen(), nextEye(), swallow(record), changed() }
-module.exports = function makeLaunch(pool) {
+// city: { isOpen(), nextPlot(), raise(record), changed() }
+module.exports = function makeLaunch(city) {
 // Step 1: the admin's wallet signs a free message and gets a launch session for one coin.
 const challenges = new Map();
-const challengeMessage = (wallet, nonce, expires) => 'THE DEEP END\nSign to prove you own this wallet. This sends no transaction and costs nothing.\nWallet: ' + wallet + '\nNonce: ' + nonce + '\nExpires: ' + new Date(expires).toISOString();
+const challengeMessage = (wallet, nonce, expires) => 'THE LAST HUMANS\nSign to prove you own this wallet. This sends no transaction and costs nothing.\nWallet: ' + wallet + '\nNonce: ' + nonce + '\nExpires: ' + new Date(expires).toISOString();
 // Public launches (/launch): on unless PUBLIC_LAUNCH=off. No admin token, but sign-ins and uploads are rate limited per address.
-const publicOn = () => env('PUBLIC_LAUNCH').toLowerCase() !== 'off' && pool.isOpen();
+const publicOn = () => env('PUBLIC_LAUNCH').toLowerCase() !== 'off' && city.isOpen();
 function guardPublic(req, res, what, max) {
-  if (!publicOn()) { send(res, 503, { error: pool.isOpen() ? 'It is not being fed right now.' : 'The pool is closed.' }); return false; }
+  if (!publicOn()) { send(res, 503, { error: city.isOpen() ? 'Nobody can build right now.' : 'The city is not open yet.' }); return false; }
   if (what && limited(what + ':' + clientIp(req), max)) { send(res, 429, { error: 'Too many tries from this address. Wait an hour.' }); return false; }
   return true;
 }
@@ -129,7 +129,7 @@ async function createMetadata(req, res, pub) {
   if (a.pub) {
     if (BAD_NAME.test(name + ' ' + symbol + ' ' + description)) return send(res, 400, { error: 'Please choose different words for the name, ticker or description.' });
     // Visitors cannot launch look-alikes of this site's own coin.
-    const own = [a.c.tokenSymbol, 'GULP', 'DEEPEND', 'THEDEEPEND'].filter(Boolean).map((x) => x.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    const own = [a.c.tokenSymbol, 'LASTHUMAN', 'LASTHUMANS', 'THELASTHUMANS'].filter(Boolean).map((x) => x.toLowerCase().replace(/[^a-z0-9]/g, ''));
     const flat = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (own.some((o) => flat(symbol) === o || flat(name) === o || (o.length > 7 && flat(name).includes(o)))) return send(res, 400, { error: 'That name or ticker belongs to this site\'s own coin. Choose your own.' });
   }
@@ -148,7 +148,7 @@ async function createMetadata(req, res, pub) {
     } catch (e) { return send(res, 502, { error: 'Could not store the coin on IPFS: ' + e.message }); }
   }
   fs.writeFileSync(path.join(META_DIR, id + '.json'), JSON.stringify(doc, null, 2));
-  // Pinning can take seconds, and someone else may have fed it meanwhile, so the book is read again before it is written.
+  // Pinning can take seconds, and someone else may have built meanwhile, so the book is read again before it is written.
   const d = loadBook(a.c, a.pub), hold = d.holds[a.slot];
   if (!hold) return send(res, 401, { error: 'The launch session expired. Press Launch again.' });
   if (Object.keys(hold.pending || {}).length) return send(res, 409, { error: 'One coin per launch.' });
@@ -220,7 +220,7 @@ async function launched(req, res, pub) {
   if (!SIG_RE.test(sig)) return send(res, 400, { error: 'That is not a valid transaction signature.' });
   const p = a.hold.pending && Object.prototype.hasOwnProperty.call(a.hold.pending, id) ? a.hold.pending[id] : null;
   if (!p) return send(res, 400, { error: 'That coin is not part of this launch.' });
-  if (Object.values(a.d.launched).some((l) => l.mint === mint)) return send(res, 409, { error: 'It has already eaten that coin.' });
+  if (Object.values(a.d.launched).some((l) => l.mint === mint)) return send(res, 409, { error: 'That coin already has a tower.' });
   const vr = await verifyLaunch(a.c, sig, mint);
   if (vr.error) return send(res, 422, { error: vr.error });
   if (vr.wallet !== a.hold.wallet) return send(res, 422, { error: 'That transaction is not a launch by the signed-in wallet.' });
@@ -235,13 +235,13 @@ async function launched(req, res, pub) {
   }
   if (!vr.data.some((x) => x.includes(Buffer.from(p.uri, 'utf8')))) return send(res, 422, { error: 'That launch used different coin details.' });
   const d = loadBook(a.c, a.pub), hold = d.holds[a.slot];
-  if (Object.values(d.launched).some((l) => l.mint === mint)) return send(res, 409, { error: 'It has already eaten that coin.' });
+  if (Object.values(d.launched).some((l) => l.mint === mint)) return send(res, 409, { error: 'That coin already has a tower.' });
   if (!hold || !hold.pending || !hold.pending[id]) return send(res, 409, { error: 'That coin was already handled.' });
-  const rec = { venue: vr.venue, shareBps, mint, signature: sig, wallet: a.hold.wallet, name: p.name, symbol: p.symbol, uri: p.uri, img: p.img, at: Date.now(), n: pool.nextEye() };
+  const rec = { venue: vr.venue, shareBps, mint, signature: sig, wallet: a.hold.wallet, name: p.name, symbol: p.symbol, uri: p.uri, img: p.img, at: Date.now(), n: city.nextPlot() };
   d.launched[nextId(d)] = rec;
   delete d.holds[a.slot];
   saveBook(a.c, d, a.pub);
-  send(res, 200, { ok: true, n: pool.swallow(rec) });
+  send(res, 200, { ok: true, n: city.raise(rec) });
 }
 async function releaseHold(req, res, pub) {
   const a = authHold(req, res, pub); if (!a) return;
@@ -255,15 +255,15 @@ async function adminAttach(req, res) {
   const c = cfg(), d = loadBook(c), mint = text(b.mint, 60), sig = text(b.signature, 120);
   if (!B58_RE.test(mint) || b58decode(mint).length !== 32) return send(res, 400, { error: 'That is not a valid coin address.' });
   if (!SIG_RE.test(sig)) return send(res, 400, { error: 'That is not a valid transaction signature.' });
-  if (Object.values(d.launched).some((l) => l.mint === mint)) return send(res, 409, { error: 'It has already eaten that coin.' });
+  if (Object.values(d.launched).some((l) => l.mint === mint)) return send(res, 409, { error: 'That coin already has a tower.' });
   const name = text(b.name, 32), symbol = text(b.symbol, 10);
   if (!name || !/^[A-Za-z0-9$._-]{1,10}$/.test(symbol)) return send(res, 400, { error: 'Add the coin name and ticker.' });
   const vr = await verifyLaunch(c, sig, mint);
   if (vr.error) return send(res, 422, { error: vr.error });
-  const rec = { venue: vr.venue, shareBps: vr.venue === 'pump' && c.pump && hasShare(vr, c.pump) ? c.pump.bps : 0, mint, signature: sig, wallet: vr.wallet, name, symbol, uri: '', img: '', at: Date.now(), n: pool.nextEye() };
+  const rec = { venue: vr.venue, shareBps: vr.venue === 'pump' && c.pump && hasShare(vr, c.pump) ? c.pump.bps : 0, mint, signature: sig, wallet: vr.wallet, name, symbol, uri: '', img: '', at: Date.now(), n: city.nextPlot() };
   d.launched[nextId(d)] = rec;
   saveBook(c, d);
-  send(res, 200, { ok: true, n: pool.swallow(rec) });
+  send(res, 200, { ok: true, n: city.raise(rec) });
 }
 // Take a coin off the list (the coin stays on-chain), or clear an open session.
 async function adminRemove(req, res) {
@@ -272,7 +272,7 @@ async function adminRemove(req, res) {
   const c = cfg(), pub = !!b.pub, d = loadBook(c, pub), id = text(String(b.id == null ? '' : b.id), 40);
   if (!id || !(Object.prototype.hasOwnProperty.call(d.launched, id) || Object.prototype.hasOwnProperty.call(d.holds, id))) return send(res, 404, { error: 'No such entry.' });
   delete d.launched[id]; delete d.holds[id]; saveBook(c, d, pub);
-  pool.changed();
+  city.changed();
   send(res, 200, { ok: true });
 }
 

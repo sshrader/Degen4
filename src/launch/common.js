@@ -2,11 +2,11 @@
 import { Connection } from '@solana/web3.js';
 
 // A private RPC is reached through this site's own /api/rpc/..., so its address stays on the server. Mainnet always goes that way;
-// devnet does when the page says the server has a devnet RPC (POOL_DEVNET_PROXY), and otherwise uses the public one.
+// devnet does when the page says the server has a devnet RPC (CITY_DEVNET_PROXY), and otherwise uses the public one.
 export const PUBLIC_DEVNET = 'https://api.devnet.solana.com';
 const CLUSTERS = {
-  // POOL_TEST_RPC is only set by the local-validator test.
-  devnet: { label: 'Devnet', rpc: () => globalThis.POOL_TEST_RPC || (globalThis.POOL_DEVNET_PROXY ? window.location.origin + '/api/rpc/devnet' : PUBLIC_DEVNET), explorer: 'devnet' },
+  // CITY_TEST_RPC is only set by the local-validator test.
+  devnet: { label: 'Devnet', rpc: () => globalThis.CITY_TEST_RPC || (globalThis.CITY_DEVNET_PROXY ? window.location.origin + '/api/rpc/devnet' : PUBLIC_DEVNET), explorer: 'devnet' },
   mainnet: { label: 'Mainnet', rpc: () => window.location.origin + '/api/rpc/mainnet', explorer: null, mainnet: true, priority: 300000 }
 };
 const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
@@ -36,8 +36,8 @@ export const explorerTx = (cfg, sig) => 'https://explorer.solana.com/tx/' + sig 
 export async function open(cluster) {
   const cfg = config(cluster);
   // The server's RPC proxy only answers the admin, so same-site calls carry the admin token.
-  const own = cfg.rpc.startsWith(window.location.origin) && globalThis.POOL_ADMIN_TOKEN;
-  const conn = new Connection(cfg.rpc, own ? { commitment: 'confirmed', httpHeaders: { 'X-Admin-Token': globalThis.POOL_ADMIN_TOKEN } } : 'confirmed');
+  const own = cfg.rpc.startsWith(window.location.origin) && globalThis.CITY_ADMIN_TOKEN;
+  const conn = new Connection(cfg.rpc, own ? { commitment: 'confirmed', httpHeaders: { 'X-Admin-Token': globalThis.CITY_ADMIN_TOKEN } } : 'confirmed');
   const genesis = await conn.getGenesisHash();
   if (!!cfg.mainnet !== (genesis === MAINNET_GENESIS)) throw new Error('The RPC is not answering as ' + cfg.label + '. Refusing to continue.');
   return { cfg, conn };

@@ -62,7 +62,7 @@ async function sharedAddresses(args) {
   return best;
 }
 
-const tableKeyName = (cfg, userKey) => 'deep-lut:' + cfg.label + ':' + userKey.toBase58();
+const tableKeyName = (cfg, userKey) => 'humans-lut:' + cfg.label + ':' + userKey.toBase58();
 const savedTable = (cfg, userKey) => { try { return localStorage.getItem(tableKeyName(cfg, userKey)); } catch (e) { return null; } };
 const saveTable = (cfg, userKey, addr) => { try { localStorage.setItem(tableKeyName(cfg, userKey), addr); } catch (e) { /* only a convenience */ } };
 

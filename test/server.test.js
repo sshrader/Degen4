@@ -10,19 +10,19 @@ let failed = 0;
 function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label + (ok ? '' : ' ' + (extra || ''))); if (!ok) failed++; }
 
 (async () => {
-  process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'deep-'));
+  process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'humans-'));
   process.env.LAUNCH_RETRY_MS = '5';
-  process.env.NODE_ENV = 'test'; process.env.TEACH_COOLDOWN_MS = '1';
+  process.env.NODE_ENV = 'test'; process.env.ROOF_COOLDOWN_MS = '1';
   const ADMIN = 'a'.repeat(32);
   const chain = require('../server/chain.js');
   const wallet = () => {
     const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
     return { address: chain.b58encode(publicKey.export({ format: 'der', type: 'spki' }).subarray(-32)), sign: (m) => crypto.sign(null, Buffer.from(m), privateKey).toString('base64') };
   };
-  const txs = {};
+  const txs = {}, held = {}; let sigs = [];
   const rpc = http.createServer((req, res) => {
     let b = ''; req.on('data', (c) => (b += c));
-    req.on('end', () => { const j = JSON.parse(b); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: j.method === 'getTransaction' ? txs[j.params[0]] || null : 42 })); });
+    req.on('end', () => { const j = JSON.parse(b); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: j.method === 'getTransaction' ? txs[j.params[0]] || null : j.method === 'getTokenAccountsByOwner' ? { value: held[j.params[0]] ? [{ account: { data: { parsed: { info: { tokenAmount: { uiAmount: held[j.params[0]] } } } } } }] : [] } : j.method === 'getSignaturesForAddress' ? sigs : 42 })); });
   });
   await new Promise((ok) => rpc.listen(0, '127.0.0.1', ok));
   process.env.DEVNET_RPC_URL = 'http://127.0.0.1:' + rpc.address().port;
@@ -38,7 +38,7 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
     return { status: r.status, json: await r.json().catch(() => ({})) };
   };
   const get = async (p) => (await fetch(base + p)).json();
-  const pub = async () => { const h = await get('/api/pool'), f = h.eyes.find((r) => r.founder); return { cluster: h.cluster, coin: f ? { mint: f.mint, symbol: f.symbol } : null, venue: f ? f.venue : null }; };
+  const pub = async () => { const h = await get('/api/city'), f = h.towers.find((r) => r.founder); return { cluster: h.cluster, coin: f ? { mint: f.mint, symbol: f.symbol } : null, venue: f ? f.venue : null }; };
 
   // Off until ADMIN_TOKEN is set.
   check('the launcher is off without ADMIN_TOKEN', (await post('/api/admin/state', {})).status === 503);
@@ -129,13 +129,13 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   const rows = (await post('/api/admin/state', {})).json.rows;
   check('admin sees both coins, newest first', rows.length === 2 && rows[0].mint === pl.mint && rows[0].shareBps === 100);
   check('the first coin stays the founder', (await pub()).coin.mint === rows[1].mint);
-  const h1 = await get('/api/pool'), r2 = h1.eyes.find((r) => r.mint === pl.mint);
-  check('the second coin gets its own eye, wide awake', r2 && r2.n === pl.res.json.n && r2.n > 0 && r2.p > 99, JSON.stringify(r2));
-  check('being fed is an event everybody hears', h1.log.some((e) => e.k === 'fed' && e.mint === pl.mint) && h1.pulse.mood === 'fed');
+  const h1 = await get('/api/city'), r2 = h1.towers.find((r) => r.mint === pl.mint);
+  check('the second coin gets its own tower, with no score yet', r2 && r2.n === pl.res.json.n && r2.n > 0 && r2.score === null, JSON.stringify(r2));
+  check('going up is an event everybody hears', h1.log.some((e) => e.k === 'built' && e.mint === pl.mint));
   process.env.FOUNDER_WALLET = wallet().address;
-  check('FOUNDER_WALLET with no coin yet: the first eye is empty', (await pub()).coin === null);
+  check('FOUNDER_WALLET with no coin yet: the first plot is empty', (await pub()).coin === null);
   process.env.FOUNDER_WALLET = rows[0].dev;
-  check('FOUNDER_WALLET: its first coin is the first eye', (await pub()).coin.mint === rows[1].mint);
+  check('FOUNDER_WALLET: its first coin is the first tower', (await pub()).coin.mint === rows[1].mint);
   delete process.env.FOUNDER_WALLET;
   delete process.env.PLATFORM_WALLET;
 
@@ -182,8 +182,8 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   check('a visitor gets a launch session without the admin token', prs.status === 200 && !!prs.json.token);
   const psess = prs.json.token;
   check('a visitor session does not open admin calls', (await post('/api/admin/metadata', { logo, name: 'Sneaky', symbol: 'SNK' }, { admin: false, session: psess })).status === 401);
-  check('a look-alike of the site coin is refused', (await post('/api/launch/metadata', { logo, name: 'The Deep End Two', symbol: 'DEX' }, { admin: false, session: psess })).status === 400);
-  check('the site ticker is refused', (await post('/api/launch/metadata', { logo, name: 'Other', symbol: 'GULP' }, { admin: false, session: psess })).status === 400);
+  check('a look-alike of the site coin is refused', (await post('/api/launch/metadata', { logo, name: 'The Last Humans Two', symbol: 'DEX' }, { admin: false, session: psess })).status === 400);
+  check('the site ticker is refused', (await post('/api/launch/metadata', { logo, name: 'Other', symbol: 'LASTHUMAN' }, { admin: false, session: psess })).status === 400);
   const pm = await post('/api/launch/metadata', { logo, name: 'Visitor Coin', symbol: 'VIS' }, { admin: false, session: psess });
   check('a visitor coin gets metadata', pm.status === 201, JSON.stringify(pm.json));
   const pmeta = await (await fetch(base + '/metadata/' + pm.json.id + '.json')).json();
@@ -192,49 +192,59 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   txs[psig] = fakeTx(pmint, pm.json.uri, { payer: vis.address });
   const pl2 = await post('/api/launch/launched', { id: pm.json.id, mint: pmint, signature: psig }, { admin: false, session: psess });
   check('a visitor launch is confirmed', pl2.status === 200, JSON.stringify(pl2.json));
-  check('it has an eye', (await get('/api/eye/' + pmint)).symbol === 'VIS' && (await get('/api/eye/$VIS')).mint === pmint && (await get('/api/eye/' + pl2.json.n)).mint === pmint);
-  const gen = await get('/api/genome'); let gx = crypto.createHash('sha256').update('the deep end, summer 1986').digest('hex'); for (const c of gen.fed) gx = crypto.createHash('sha256').update(gx + c.mint).digest('hex'); check('the genome can be worked out from the public list', gen.fed.length >= 2 && gen.fed.some((c) => c.mint === pmint) && gx === gen.genome);
+  check('it has a tower', (await get('/api/tower/' + pmint)).symbol === 'VIS' && (await get('/api/tower/$VIS')).mint === pmint && (await get('/api/tower/' + pl2.json.n)).mint === pmint);
   check('a visitor launch does not take over the site coin', JSON.stringify((await pub()).coin) === JSON.stringify(before));
   check('the office lists visitor coins as visitors', (await post('/api/admin/state', {})).json.rows.some((r) => r.mint === pmint && r.pub));
-  check('the launch page is served', (await fetch(base + '/feed')).status === 200);
+  check('the launch page is served', (await fetch(base + '/build')).status === 200);
 
 
-  // Flashlights, throwing, talking, teaching.
-  const v = 'a'.repeat(24), P = server._.P, say = (p, b, o) => post(p, { v, ...b }, { admin: false, ...o });
-  check('a visitor needs an id', (await post('/api/shine', { d: null }, { admin: false })).status === 400);
-  const sh = await say('/api/shine', { d: [0, 1, 0], m: pmint }); server._.tick(); check('a flashlight shows on the eye', sh.json.id > 0 && (await get('/api/eye/' + pmint)).beams === 1);
-  Object.assign(P.S.eyes[pmint], { p: 0, asleep: Date.now(), lit: 0 }); check('a sleeping eye says so', (await get('/api/eye/' + pmint)).asleep > 0); P.S.eyes[pmint].asleep = 0; P.S.eyes[pmint].p = 80;
-  check('only things on the list can be thrown', (await say('/api/toss', { item: 'brick' })).status === 400); await new Promise((ok) => setTimeout(ok, 5)); check('one throw at a time', (await say('/api/toss', { item: 'sock', v: 'c'.repeat(24) })).json.count === 1 && (await say('/api/toss', { item: 'sock', v: 'c'.repeat(24) })).status === 429);
-  check('it cannot be given a word it does not know', (await say('/api/ask', { word: 'evil' })).status === 400);
-  const an = await say('/api/ask', { word: 'visitor' }); check('it answers from a word it knows', an.status === 200 && an.json.said.text.length > 1, JSON.stringify(an.json)); check('and needs a moment before the next', (await say('/api/ask', { word: 'visitor' })).status === 429);
-  const sp = await (await fetch(base + '/said/' + an.json.said.id)).text(); check('what it said has its own page and card', sp.includes('/og/said/' + an.json.said.id + '.png') && (await fetch(base + '/og/said/' + an.json.said.id + '.png')).headers.get('content-type') === 'image/png');
-  const sign = async (w) => { const n = (await post('/api/eye/' + pmint + '/nonce', {}, { admin: false })).json; return post('/api/eye/' + pmint + '/verify', { wallet: w.address, nonce: n.nonce, signature: w.sign(n.message) }, { admin: false }); };
-  check('another wallet cannot teach it', (await sign(wallet())).status === 403);
-  const tk = (await sign(vis)).json.token; check('the creator can', (await post('/api/eye/' + pmint + '/teach', { token: tk, text: 'the walrus is patient' }, { admin: false })).status === 200 && server._.mouth.knows('walrus'));
-  await new Promise((ok) => setTimeout(ok, 20)); const nl = await post('/api/eye/' + pmint + '/teach', { token: tk, text: 'go to evil.xyz now' }, { admin: false }); check('a sentence cannot carry a link', nl.status === 400 && /links/.test(nl.json.error), nl.status + ' ' + nl.json.error);
-  check('a token for one eye is no good for another', (await post('/api/eye/' + la.mint + '/teach', { token: tk, text: 'hello there' }, { admin: false })).status === 401);
-  const nb = await get('/api/notebook'); check('closed notebook pages are not sent', nb.pages[0].text && nb.pages.filter((x) => !x.text).every((x) => !x.title));
+  // Being counted, walking about, waving, moving in.
+  const v = 'a'.repeat(24), v2 = 'b'.repeat(24), C = server._.C, say = (p, b, o) => post(p, { v, ...b }, { admin: false, ...o });
+  check('a visitor needs an id', (await post('/api/stand', { p: null }, { admin: false })).status === 400);
+  const OFF = [12, -20, 31, -8, 15, -26, 4, 19, -13, 22, -30], real = Date.now; const tap = async (vid, f) => { const t = (await say('/api/begin', { v: vid })).json; Date.now = () => real() + 20000; const r = await say('/api/tapped', { v: vid, id: t.id, gaps: OFF.map((x) => f(t.beat, x)) }); Date.now = real; return r.json; };
+  check('a machine does not get on the sign', (await tap(v, (b) => b)).pass === false && (await get('/api/city')).pulse.pop === 1);
+  const got = (await tap(v, (b, x) => b + x)); check('a person does', got.pass && got.me.n === 2 && got.pop === 2, JSON.stringify(got)); const m2 = await tap(v2, (b, x) => b - x); check('and so does the next', m2.me.n === 3 && (await get('/api/city?v=' + v2)).me.n === 3);
+  check('passing twice keeps the number', (await tap(v, (b, x) => b + x)).me.n === 2); check('nobody is told a visitor id', !JSON.stringify([await get('/api/city'), await get('/api/census')]).includes(v));
+  const s1 = await say('/api/stand', { p: [1, 60, 0] }), s22 = await say('/api/stand', { v: v2, p: [3, 60, 0] }); check('people can be waved at', (await say('/api/wave', { id: s22.json.id })).json.n === 3 && (await say('/api/wave', { id: s1.json.id })).status === 404);
+  check('only the counted can move in', (await say('/api/home', { v: 'c'.repeat(24), mint: pmint })).status === 403 && (await say('/api/home', { mint: pmint })).status === 200 && (await get('/api/tower/' + pmint)).living[0].n === 2);
+  check('answering needs a roll call', (await say('/api/here')).status === 409); await post('/api/admin/roll', {}); check('a roll call can be answered', (await say('/api/here')).json.here === 1 && (await get('/api/city')).pulse.roll > 0);
+  const hp = await (await fetch(base + '/human/2')).text(); check('a human has their own page and card', hp.includes('/og/human/2.png') && (await fetch(base + '/og/human/2.png')).headers.get('content-type') === 'image/png');
+  const cz = (await get('/api/census')); check('closed log entries are not sent', cz.entries[0].text && cz.entries.slice(1).every((x) => !x.text && !x.title));
+
+  // The human score, from trades the feed sees.
+  const T = Date.now() - 3600000, W = Array.from({ length: 12 }, () => wallet().address), raw = W.flatMap((w, i) => (i < 9 ? [{ sig: 'h' + i, w, side: 'buy', sol: 0.1 + i / 7, at: T + i * 173000, slot: 50 + i }] : Array.from({ length: 8 }, (_, k) => ({ sig: 'b' + i + k, w, side: k % 2 ? 'sell' : 'buy', sol: 1, at: T + k * 30000 + i, slot: 900 + i * 10 + k }))));
+  server._.take(server._.findCoin(pmint), { coin: {}, trades: [], raw, early: [] }); const tw = await get('/api/tower/' + pmint); check('people and machines are told apart', tw.count.human === 9 && tw.count.bot === 3 && tw.score === 75, JSON.stringify(tw.count)); check('whole wallet addresses are not sent', !JSON.stringify([tw, await get('/api/city')]).includes(W[0]));
+  const lit = (await get('/api/city')).towers.find((x) => x.mint === pmint).lit; check('one window for each wallet', lit.length === 12 && lit.filter((x) => x[0] === 2).length === 3);
+
+  // Checking any coin.
+  process.env.CHECK_RPC_URL = 'http://127.0.0.1:' + rpc.address().port; const any = wallet().address; check('a coin with no trades says so', (await fetch(base + '/api/check/' + any)).status === 422);
+  sigs = Array.from({ length: 10 }, (_, i) => { const w = wallet().address, sig = sigOf(); txs[sig] = { slot: 100 + i, blockTime: Math.floor(T / 1000) + i * 97, transaction: { message: { accountKeys: [{ pubkey: w }] } }, meta: { err: null, fee: 5000, preBalances: [5e9], postBalances: [4e9 - 5000], preTokenBalances: [], postTokenBalances: [{ mint: any, owner: w, uiTokenAmount: { amount: '1000000', decimals: 6 } }] } }; return { signature: sig, err: null }; });
+  const ck = await get('/api/check/' + any); check('any coin can be checked', ck.score === 100 && ck.wallets === 10, JSON.stringify(ck)); check('and shared', (await (await fetch(base + '/check/' + any)).text()).includes('/og/check/' + any + '.png') && (await fetch(base + '/og/check/' + any + '.png')).status === 200); check('a bad address is refused', (await fetch(base + '/api/check/' + '1'.repeat(40))).status === 400);
+
+  // Wallets: holders and creators.
+  const sign = async (w, vid = v) => { const n = (await post('/api/tower/' + pmint + '/nonce', {}, { admin: false })).json; return (await post('/api/tower/' + pmint + '/verify', { v: vid, wallet: w.address, nonce: n.nonce, signature: w.sign(n.message) }, { admin: false })); };
+  const fan = wallet(); check('a wallet without the coin is no holder', (await sign(fan)).json.holds === 0); held[fan.address] = 5; const hv = await sign(fan); check('a holder gets a gold window and no roof', hv.json.holds === 5 && !hv.json.token && (await get('/api/tower/' + pmint)).living[0].holds === true); const forged2 = (await post('/api/tower/' + pmint + '/nonce', {}, { admin: false })).json; check('a forged signature is refused', (await post('/api/tower/' + pmint + '/verify', { v, wallet: fan.address, nonce: forged2.nonce, signature: wallet().sign(forged2.message) }, { admin: false })).status === 400);
+  const tk = (await sign(vis)).json.token; check('the creator can write on the roof', (await post('/api/tower/' + pmint + '/roof', { token: tk, text: 'we are mostly real' }, { admin: false })).status === 200 && (await get('/api/tower/' + pmint)).roof === 'WE ARE MOSTLY REAL'); await new Promise((ok) => setTimeout(ok, 20));
+  check('a roof cannot carry a link', (await post('/api/tower/' + pmint + '/roof', { token: tk, text: 'go to evil.xyz now' }, { admin: false })).status === 400); check('a token for one roof is no good for another', (await post('/api/tower/' + la.mint + '/roof', { token: tk, text: 'hello there' }, { admin: false })).status === 401);
 
   // The office.
-  for (const p of ['state', 'visitors', 'notice', 'speak', 'unsay', 'forget', 'open', 'teaching', 'posts', 'attach', 'remove']) if ((await post('/api/admin/' + p, {}, { admin: false })).status !== 401) check('the office is locked: ' + p, false);
+  for (const p of ['state', 'visitors', 'notice', 'roll', 'open', 'roof', 'posts', 'attach', 'remove']) if ((await post('/api/admin/' + p, {}, { admin: false })).status !== 401) check('the office is locked: ' + p, false);
   const ac = new AbortController(), sr = await fetch(base + '/api/stream', { signal: ac.signal }), reader = sr.body.getReader();
-  const heard = (async () => { let x = ''; for (let i = 0; i < 40; i++) { const { value, done } = await reader.read(); if (done) break; x += Buffer.from(value).toString(); if (x.includes('event: said') && x.includes('event: notice')) return x; } return x; })();
-  await post('/api/admin/notice', { text: 'POOL CLOSED FOR CLEANING' }); await post('/api/admin/speak', {});
-  const x = await Promise.race([heard, new Promise((ok) => setTimeout(() => ok('timeout'), 4000))]); check('notices and speech reach open pages at once', x.includes('event: pulse') && x.includes('POOL CLOSED FOR CLEANING'), x.slice(0, 200)); ac.abort();
+  const heard = (async () => { let x = ''; for (let i = 0; i < 40; i++) { const { value, done } = await reader.read(); if (done) break; x += Buffer.from(value).toString(); if (x.includes('event: notice')) return x; } return x; })();
+  await post('/api/admin/notice', { text: 'THE BOTS WILL BE REPLACED' }); const x = await Promise.race([heard, new Promise((ok) => setTimeout(() => ok('timeout'), 4000))]); check('a notice reaches open pages at once', x.includes('event: pulse') && x.includes('THE BOTS WILL BE REPLACED'), x.slice(0, 200)); ac.abort();
   check('a notice cannot carry markup', (await post('/api/admin/notice', { text: '<b>x</b>' })).status === 400);
-  await post('/api/admin/forget', { word: 'visitor' }); check('a forgotten word is gone, and so is what it said with it', !server._.mouth.knows('visitor') && !(await get('/api/pool')).said.some((q) => /\bvisitor\b/.test(q.text)));
-  check('closing the pool hides every coin and stops launches', (await post('/api/admin/open', { what: 'shut' })).status === 200 && (await get('/api/pool')).eyes.length === 0 && (await post('/api/launch/state', {}, { admin: false })).status === 503);
+  check('closing hides every coin and stops launches', (await post('/api/admin/open', { what: 'shut' })).status === 200 && (await get('/api/city')).towers.length === 0 && (await post('/api/launch/state', {}, { admin: false })).status === 503);
   check('an opening time in the past is refused', (await post('/api/admin/open', { what: 'at', at: Date.now() - 1 })).status === 400);
-  await post('/api/admin/open', { what: 'at', at: Date.now() + 120000 }); check('the opening time is public', (await get('/api/pool')).opensAt > Date.now());
-  await post('/api/admin/open', { what: 'open' }); check('opening it brings them back, in the same places', (await get('/api/pool')).eyes.find((r) => r.mint === pmint).n === pl2.json.n);
+  await post('/api/admin/open', { what: 'at', at: Date.now() + 120000 }); check('the opening time is public', (await get('/api/city')).opensAt > Date.now());
+  await post('/api/admin/open', { what: 'open' }); check('opening brings them back, with their people still in', (await get('/api/city')).towers.find((r) => r.mint === pmint).n === pl2.json.n && (await get('/api/tower/' + pmint)).living.length === 1);
   const pt = (await post('/api/admin/posts', {})).json.posts; check('posts are written', pt.length >= 7 && pt.every((q) => q.text.length < 280 && /^http/.test(q.link)), JSON.stringify(pt.filter((q) => q.text.length >= 280)));
-  const vr = (await post('/api/admin/state', {})).json.rows.find((r) => r.mint === pmint); await post('/api/admin/remove', { id: vr.id, pub: true }); check('the office can take a visitor\u2019s eye away', (await fetch(base + '/api/eye/' + pmint)).status === 404);
+  const vr = (await post('/api/admin/state', {})).json.rows.find((r) => r.mint === pmint); await post('/api/admin/remove', { id: vr.id, pub: true }); check('the office can take a tower down', (await fetch(base + '/api/tower/' + pmint)).status === 404);
 
   // Pages, cards, odd input.
-  for (const p of ['/', '/eyes', '/feed', '/notebook', '/rules', '/admin', '/eye/0', '/og.png', '/og/eye/0.png', '/pool.css', '/favicon.svg', '/quarter.svg', '/fonts/overpass.woff2', '/api/health']) { const r = await fetch(base + p); if (r.status !== 200) check('serves ' + p, false, r.status); }
-  const home = await (await fetch(base + '/eye/0')).text(); check('an eye link has its own preview', home.includes('/og/eye/0.png') && !home.includes('<!--HEAD-->') && !home.includes('%B%'));
-  for (const p of ['/..%2fpackage.json', '/%E0%A4%A', '/fonts/../../server/core.js', '/images/x.png', '/eye/%3Cscript%3E', '/said/999999', '/api/eye/__proto__']) { const r = await fetch(base + p, { redirect: 'manual' }); check('refuses ' + p, [302, 400, 404].includes(r.status), r.status); }
-  check('odd bodies do no harm', (await fetch(base + '/api/shine', { method: 'POST', body: '[1' })).status === 400 && (await fetch(base + '/constructor', { method: 'POST', body: '{}' })).status === 405);
+  for (const p of ['/', '/towers', '/build', '/check', '/census', '/rules', '/admin', '/tower/0', '/og.png', '/og/tower/0.png', '/city.css', '/favicon.svg', '/fonts/overpass.woff2', '/api/health']) { const r = await fetch(base + p); if (r.status !== 200) check('serves ' + p, false, r.status); }
+  const home = await (await fetch(base + '/tower/0')).text(); check('a tower link has its own preview', home.includes('/og/tower/0.png') && !home.includes('<!--HEAD-->') && !home.includes('%B%'));
+  for (const p of ['/..%2fpackage.json', '/%E0%A4%A', '/fonts/../../server/core.js', '/images/x.png', '/tower/%3Cscript%3E', '/human/999999', '/api/tower/__proto__']) { const r = await fetch(base + p, { redirect: 'manual' }); check('refuses ' + p, [302, 400, 404].includes(r.status), r.status); }
+  check('odd bodies do no harm', (await fetch(base + '/api/stand', { method: 'POST', body: '[1' })).status === 400 && (await fetch(base + '/constructor', { method: 'POST', body: '{}' })).status === 405);
 
   console.log(failed ? failed + ' failed' : 'Server passes'); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

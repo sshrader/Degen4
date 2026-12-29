@@ -1,0 +1,7 @@
+// Talking to the server: what is in the city, the live stream, and who we are (a random id, nothing else).
+export const mem = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('humans:' + k)); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('humans:' + k, JSON.stringify(v)); } catch (e) { /* private window */ } } };
+export const vid = (() => { let v = mem.get('v', ''); if (!/^[a-z0-9]{12,40}$/i.test(v)) { v = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); mem.set('v', v); } return v; })();
+export const get = (p) => fetch(p, { cache: 'no-store' }).then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || 'The city did not answer.'); return j; }));
+export const post = (p, b) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: vid, ...b }) }).then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, ...j })), () => ({ ok: false, error: 'The city did not answer.' }));
+export function listen(on) { const es = new EventSource('/api/stream'); for (const k of Object.keys(on)) es.addEventListener(k, (e) => { let d; try { d = JSON.parse(e.data); } catch (x) { return; } on[k](d); }); return es; }
+export const goodbye = () => { try { navigator.sendBeacon('/api/stand', new Blob([JSON.stringify({ v: vid, gone: true })], { type: 'application/json' })); } catch (e) { /* closing anyway */ } };

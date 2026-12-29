@@ -1,5 +1,5 @@
 // Unique visitors, for /admin. Each browser keeps a random id (localStorage) and sends it with its first look at the
-// pool; only a keyed hash of it is stored, never an IP address. Only browsers that run the page are counted.
+// city; only a keyed hash of it is stored, never an IP address. Only browsers that run the page are counted.
 'use strict';
 
 const fs = require('fs');

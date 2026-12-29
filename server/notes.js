@@ -1,19 +1,19 @@
 'use strict';
-// Teaching it: the wallet that launched a coin proves it by signing a message, then can teach the creature short sentences.
+// Proving a wallet with a free signature: to show you hold a coin, or, for the wallet that launched it, to write on its roof.
 const crypto = require('crypto');
 const { verifySignature, BAD_NAME } = require('./core');
 const NONCE_TTL = 5 * 60000, SESSION_TTL = 12 * 3600000, MAX = 90;
 
-const message = (host, mint, nonce) => 'THE DEEP END\n\nSign to teach it a sentence through your coin\u2019s eye at ' + host + '.\nThis costs nothing and sends no transaction.\n\nCoin: ' + mint + '\nNonce: ' + nonce;
-// No links, handles or addresses, so an eye cannot be used to send people somewhere else.
+const message = (host, mint, nonce) => 'THE LAST HUMANS\n\nSign to show this wallet is yours at ' + host + '.\nThis costs nothing and sends no transaction.\n\nCoin: ' + mint + '\nNonce: ' + nonce;
+// No links, handles or addresses, so a roof cannot be used to send people somewhere else.
 const BLOCK = /(https?|www\.|\.(com|io|xyz|app|fun|net|org|gg|me|co|link|site)\b|t\.me|discord|telegram|airdrop|giveaway|send\s+sol|@\w)/i;
 function clean(v) {
   const t = String(v || '').replace(/\s+/g, ' ').trim();
   if (t.length < 2) return { error: 'Write something first.' };
   if (t.length > MAX) return { error: 'Keep it to ' + MAX + ' characters.' };
   if (!/^[\x20-\x7E\u2018\u2019\u201C\u201D\u2026]+$/.test(t) || /[<>]/.test(t)) return { error: 'Plain letters, numbers and punctuation only.' };
-  if (BLOCK.test(t) || /[1-9A-HJ-NP-Za-km-z]{26,}/.test(t)) return { error: 'A sentence can\u2019t carry links, handles or addresses.' };
-  if (BAD_NAME.test(t)) return { error: 'It won\u2019t swallow that.' };
+  if (BLOCK.test(t) || /[1-9A-HJ-NP-Za-km-z]{26,}/.test(t)) return { error: 'A roof sign can\u2019t carry links, handles or addresses.' };
+  if (BAD_NAME.test(t)) return { error: 'That won\u2019t go up.' };
   return { text: t };
 }
 function makeNotes(secret) {

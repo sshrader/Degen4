@@ -25,7 +25,7 @@ function parseTrade(tx, mint, sig) {
   // A transfer, airdrop or claim moves tokens without SOL going the other way. Those are not trades.
   if ((side === 'buy' && sol > -0.0005) || (side === 'sell' && sol < 0.0005)) return null;
   const dec = decOf(tx.meta.postTokenBalances.length ? tx.meta.postTokenBalances : tx.meta.preTokenBalances);
-  return { sig, side, sol: Math.abs(sol), tokens: Math.abs(Number(dTok)) / 10 ** dec, wallet: signer, at: tx.blockTime ? tx.blockTime * 1000 : Date.now() };
+  return { sig, slot: tx.slot || 0, side, sol: Math.abs(sol), tokens: Math.abs(Number(dTok)) / 10 ** dec, wallet: signer, at: tx.blockTime ? tx.blockTime * 1000 : Date.now() };
 }
 
 function makeFeed({ rpc, cluster, rpcUrl, solUsd, fetchJson }) {
@@ -113,6 +113,8 @@ function makeFeed({ rpc, cluster, rpcUrl, solUsd, fetchJson }) {
       } : null,
       trades: F.trades.slice(0, 30).map((t) => ({ sig: t.sig, side: t.side, sol: t.sol, tokens: t.tokens, wallet: short(t.wallet), dev: !!dev && t.wallet === dev, at: t.at })),
       at: Date.now(),
+      // For the human count (server/human.js): whole wallet addresses and slots, and who bought in the launch block. Never sent to the page.
+      raw: F.trades.map((t) => ({ sig: t.sig, w: t.wallet, side: t.side, sol: t.sol, at: t.at, slot: t.slot })), early: (c.launch && c.launch.list) || [],
     };
   }
 

@@ -1,13 +1,13 @@
 {
-  "name": "the-deep-end",
+  "name": "the-last-humans",
   "version": "0.1.0",
   "private": true,
-  "description": "THE DEEP END: a Solana memecoin launchpad where every coin is fed to one shared creature, and grows an eye.",
+  "description": "THE LAST HUMANS: a Solana memecoin launchpad in a 3D city, where every window is a wallet and the site counts who is human.",
   "scripts": {
     "build": "node build.mjs",
     "start": "node server/index.js",
     "dev": "npm run build && DEMO=1 ADMIN_OPEN=1 node server/index.js",
-    "test": "node test/pool.test.js && node test/mouth.test.js && node test/live.test.js && node test/server.test.js",
+    "test": "node test/human.test.js && node test/city.test.js && node test/live.test.js && node test/server.test.js",
     "test:guard": "esbuild test/guard.test.mjs --bundle --platform=node --outfile=dist/guard.test.cjs --log-level=warning && node dist/guard.test.cjs"
   },
   "engines": { "node": ">=20" },

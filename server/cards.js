@@ -1,5 +1,5 @@
 'use strict';
-// Link previews (1200 x 630), drawn in plain JS over two renders of the creature, with letters from assets/atlas.json.
+// Link previews (1200 x 630), drawn in plain JS over a render of the city, with letters from assets/atlas.json.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -7,7 +7,7 @@ const { encodePng } = require('./png');
 
 const ASSETS = path.join(__dirname, '..', 'assets'), RAW = JSON.parse(fs.readFileSync(path.join(ASSETS, 'atlas.json'), 'utf8')), FONT = {};
 for (const k of Object.keys(RAW)) FONT[k] = Object.assign({}, RAW[k], { a: zlib.gunzipSync(Buffer.from(RAW[k].data, 'base64')) });
-const W = 1200, H = 630, ENAMEL = [243, 239, 226], GLOW = [255, 227, 166], PALE = [190, 214, 208];
+const W = 1200, H = 630, SIGN = [246, 247, 241], GREEN = [11, 107, 80], WARM = [255, 180, 87], COLD = [169, 210, 255], PALE = [195, 206, 208];
 
 const glyph = (f, ch) => f.glyphs[ch.codePointAt(0)] || f.glyphs[63];
 const measure = (font, s, k) => [...s].reduce((w, ch) => w + glyph(FONT[font], ch)[2] * k, 0);
@@ -26,7 +26,7 @@ function draw(px, font, s, x, y, k, col, alpha = 1) {
   }
   return x;
 }
-// 8-bit RGB, RGBA or palette PNGs without interlacing, which is what the feeding page makes. Anything else is left off the card.
+// 8-bit RGB, RGBA or palette PNGs without interlacing, which is what the building page makes. Anything else is left off the card.
 function decode(buf) {
   let p = 8, w = 0, h = 0, type = 0, idat = [], pal = null;
   while (p + 8 <= buf.length) { const n = buf.readUInt32BE(p), t = buf.toString('latin1', p + 4, p + 8), d = buf.subarray(p + 8, p + 8 + n); p += 12 + n; if (t === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); type = d[9]; if (d[8] !== 8 || d[12] || w > 1300 || h > 1300) return null; } else if (t === 'PLTE') pal = d; else if (t === 'IDAT') idat.push(d); else if (t === 'IEND') break; }
@@ -44,32 +44,27 @@ function base(name, shade) { // shade(x) from 0 (untouched) to 1 (black)
 const fitK = (font, s, max, want) => Math.min(want, max / Math.max(1, measure(font, s, 1)));
 const mix = (a, b, k) => a.map((v, i) => v * (1 - k) + b[i] * k), step = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
-// One big eye with the coin's picture for an iris.
-function eye(px, cx, cy, R, img, shut) {
-  for (let y = Math.max(0, cy - R - 40); y < Math.min(H, cy + R + 40); y++) for (let x = Math.max(0, cx - R - 40); x < Math.min(W, cx + R + 40); x++) {
-    const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy), edge = 1 - step(R - 1.5, R + 0.5, d), o = (y * W + x) * 3, from = [px[o], px[o + 1], px[o + 2]], sh = 1 - 0.55 * (1 - step(R - 4, R + 38, d)); let c;
-    const r = d / R, nx = dx / R, ny = dy / R, in0 = r / 0.8, lit = Math.max(0, Math.min(1, 0.95 - 0.55 * Math.hypot(nx + 0.25, ny + 0.35)));
-    const skin = mix([96, 52, 66], [214, 142, 132], lit).map((v) => v * (0.93 + 0.07 * Math.sin(dx * 0.031 + dy * 0.017) * Math.sin(dy * 0.037 - dx * 0.011)));
-    if (r > 0.8) c = skin.map((v) => v * (0.72 + 0.5 * Math.sin(Math.PI * (r - 0.8) / 0.2)));
-    else if (shut || Math.abs(ny) > 0.8 * 0.93 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(nx) / 0.8, 2.6)))) { c = skin.map((v) => v * 0.92); if (shut) { const l = Math.abs(dy - 26 * (1 - (nx / 0.8) ** 2)); if (l < 5) c = c.map((v) => v * (0.25 + 0.15 * l)); } }
-    else {
-      c = mix([246, 236, 218], [206, 150, 138], step(0.55, 1.05, in0)); const ir = d / (R * 0.52);
-      if (ir < 1) { let p = [70, 104, 108]; if (img) { const u = Math.min(img.w - 1, Math.floor((dx / (R * 1.04) + 0.5) * img.w)), v = Math.min(img.h - 1, Math.floor((dy / (R * 1.04) + 0.5) * img.h)), t = img.at(Math.max(0, u), Math.max(0, v)); p = mix([242, 238, 226], [t[0], t[1], t[2]], t[3]); } c = mix(p, c, step(0.985, 1, ir)); }
-      c = c.map((v) => v * (1 - 0.7 * step(0.84, 0.97, ir) * (1 - step(1, 1.1, ir)))); const pu = d / (R * 0.13); c = mix([6, 5, 8], c, step(0.93, 1.03, pu)); const g = Math.hypot(dx + R * 0.17, dy + R * 0.2) / (R * 0.085); c = mix([255, 255, 255], c, step(0.7, 1.05, g)); c = c.map((v) => v * (1 - 0.4 * step(0.15, -0.75, ny)));
-    }
-    const out = mix(from.map((v) => v * sh), c, edge); for (let q = 0; q < 3; q++) px[o + q] = Math.max(0, Math.min(255, out[q]));
-  }
+const mid = (px, font, s, cx, y, k, col) => draw(px, font, s, cx - measure(font, s, k) / 2, y, k, col);
+// A rounded plate with a border inside its edge.
+function plate(px, x0, y0, w, h, r, col, rim) {
+  const d = (x, y, i) => { const cx = Math.abs(x - x0 - w / 2) - (w / 2 - i - (r - i)), cy = Math.abs(y - y0 - h / 2) - (h / 2 - i - (r - i)); return Math.hypot(Math.max(cx, 0), Math.max(cy, 0)) + Math.min(Math.max(cx, cy), 0) - (r - i); };
+  for (let y = Math.max(0, y0 - 24); y < Math.min(H, y0 + h + 24); y++) for (let x = Math.max(0, x0 - 24); x < Math.min(W, x0 + w + 24); x++) { const o = (y * W + x) * 3, e = d(x, y, 0), a = 1 - step(-0.7, 0.7, e); if (a < 1) { const s = 1 - 0.5 * (1 - step(0, 24, e)); for (let q = 0; q < 3; q++) px[o + q] *= s; } if (a <= 0) continue; const g = 1.12 - 0.24 * ((x - x0) / w * 0.5 + (y - y0) / h * 0.5), b = step(-0.7, 0.7, d(x, y, 12)) < 0.5 && d(x, y, 20) > 0 ? 1 : 0, c = b ? rim : col.map((v) => v * g); for (let q = 0; q < 3; q++) px[o + q] = Math.min(255, px[o + q] * (1 - a) + c[q] * a); }
 }
-const foot = (px, host) => { draw(px, 'bold', 'THE DEEP END', 50, 552, 0.8, ENAMEL); draw(px, 'bold', host, 50 + measure('bold', 'THE DEEP END', 0.8) + 24, 552, 0.8, PALE); };
+const foot = (px, host) => { draw(px, 'bold', 'THE LAST HUMANS', 50, 552, 0.8, SIGN); draw(px, 'bold', host, 50 + measure('bold', 'THE LAST HUMANS', 0.8) + 24, 552, 0.8, PALE); };
+const num = (n) => Number(n).toLocaleString('en-US');
 
-function siteCard({ host, line }) { const px = base('card-site', (x, y) => 0.72 * step(430, 560, y) * (1 - step(520, 900, x))); draw(px, 'bold', line, 48, 476, 1.05, GLOW); draw(px, 'bold', host, 48, 540, 0.85, ENAMEL); return encodePng(px, W, H); }
-function eyeCard({ host, symbol, name, line, asleep, logo }) {
-  const px = base('card-plain', (x, y) => 0.62 + 0.2 * (1 - step(200, 700, x))); let img = null; try { img = logo ? decode(logo) : null; } catch (e) { img = null; }
-  eye(px, 880, 312, 262, img, asleep); const t = '$' + symbol; draw(px, 'black', t, 46, 150, fitK('black', t, 540, 1.5), ENAMEL); draw(px, 'bold', name.slice(0, 32), 50, 330, fitK('bold', name.slice(0, 32) || ' ', 540, 1.1), ENAMEL); draw(px, 'bold', line, 50, 392, fitK('bold', line, 540, 0.95), GLOW); foot(px, host); return encodePng(px, W, H);
+function signCard({ host, pop }) {
+  const px = base('card-city', () => 0.28), n = num(pop); plate(px, 170, 40, 860, 480, 44, GREEN, SIGN);
+  mid(px, 'bold', 'WELCOME TO', 600, 74, 1.25, SIGN); mid(px, 'black', 'THE INTERNET', 600, 118, 1.0, SIGN); mid(px, 'bold', 'POPULATION', 600, 246, 1.25, SIGN); mid(px, 'huge', n, 600, 268, fitK('huge', n, 700, 0.74), SIGN); foot(px, host); return encodePng(px, W, H);
 }
-function saidCard({ host, text }) {
-  const px = base('card-plain', (x) => 0.86 * (1 - step(420, 900, x))), words = ('\u201C' + text + '\u201D').split(' '); let k = 1.15, lines;
-  for (;;) { lines = []; let l = ''; for (const w of words) { const n = l ? l + ' ' + w : w; if (measure('said', n, k) > 640 && l) { lines.push(l); l = w; } else l = n; } lines.push(l); if (lines.length * 96 * k <= 390 || k < 0.4) break; k -= 0.06; }
-  draw(px, 'bold', 'It said', 50, 44, 0.95, GLOW); lines.forEach((l, i) => draw(px, 'said', l, 46, 100 + i * 96 * k, k, ENAMEL)); foot(px, host); return encodePng(px, W, H);
+function humanCard({ host, n, off }) {
+  const px = base('card-city', () => 0.28), t = '#' + num(n); plate(px, 170, 40, 860, 480, 44, GREEN, SIGN); mid(px, 'black', 'HUMAN', 600, 74, 1.0, SIGN); mid(px, 'huge', t, 600, 152, fitK('huge', t, 720, 0.86), SIGN); mid(px, 'bold', off + ' milliseconds off. A bot would be zero.', 600, 432, 0.98, SIGN); foot(px, host); return encodePng(px, W, H);
 }
-module.exports = { siteCard, eyeCard, saidCard };
+function scoreCard({ host, symbol, name, score, line, logo }) {
+  const px = base('card-city', (x) => 0.5 + 0.34 * (1 - step(250, 900, x))); let img = null; try { img = logo ? decode(logo) : null; } catch (e) { img = null; } const col = score === null ? SIGN : score >= 60 ? WARM : score < 40 ? COLD : SIGN, t = '$' + symbol, L = img ? 700 : 1080;
+  if (img) { const s = 330, x0 = 806, y0 = 100; for (let y = -12; y < s + 12; y++) for (let x = -12; x < s + 12; x++) { const o = ((y0 + y) * W + x0 + x) * 3, inn = x >= 0 && y >= 0 && x < s && y < s; let c = [10, 13, 16]; if (inn) { const v = img.at(Math.min(img.w - 1, Math.floor(x / s * img.w)), Math.min(img.h - 1, Math.floor(y / s * img.h))); c = mix([10, 13, 16], [v[0], v[1], v[2]], v[3]); } for (let q = 0; q < 3; q++) px[o + q] = c[q]; } }
+  draw(px, 'black', t, 46, 52, fitK('black', t, L, 1.0), SIGN); if (name) draw(px, 'bold', name.slice(0, 32), 50, 178, fitK('bold', name.slice(0, 32), L, 0.95), PALE);
+  if (score === null) draw(px, 'black', 'COUNTING', 46, 280, fitK('black', 'COUNTING', L, 1.25), col); else { const n = score + '%', k = fitK('huge', n, L * 0.62, 0.8); const x = draw(px, 'huge', n, 38, 208, k, col); const q = fitK('black', 'HUMAN', (img ? 780 : 1140) - x - 22, 0.86); draw(px, 'black', 'HUMAN', x + 22, 208 + 300 * k * 0.92 - 110 * q, q, col); }
+  draw(px, 'bold', line, 50, 474, fitK('bold', line, L, 1), SIGN); foot(px, host); return encodePng(px, W, H);
+}
+module.exports = { signCard, scoreCard, humanCard };
