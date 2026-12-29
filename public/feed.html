@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!--HEAD-->
+<link rel="stylesheet" href="/pool.css?b=%B%">
+</head>
+<body class="page">
+<header class="bar"><a class="brand" href="/">THE DEEP END</a><nav><a href="/">The pool</a><a href="/eyes">Every eye</a><a href="/feed">Feed it a coin</a><a href="/notebook">Notebook</a><a href="/rules">Pool rules</a><button type="button" id="wbtn">Connect wallet</button></nav></header>
+<main><h1>Feed it a coin</h1><p class="under">You launch a Solana coin from your own wallet. It gets swallowed, and a new eye opens with your picture in it.</p><p class="msg" id="msg" role="status"></p>
+<form id="form" class="feed" autocomplete="off"><div class="card"><fieldset class="plain" id="tools" disabled><div class="pick" role="group" aria-label="Launchpad"><button type="button" data-v="pump" aria-pressed="true">pump.fun<small>Bonding curve on pump.fun</small></button><button type="button" data-v="launchlab" aria-pressed="false">Raydium LaunchLab<small>Bonding curve, then a Raydium pool</small></button></div>
+      <div class="two">
+        <label>Name<input type="text" id="nm" maxlength="32" placeholder="Horse That Knows"></label>
+        <label>Ticker<input type="text" id="tk" maxlength="10" placeholder="KNOWS"></label>
+        <label class="wide">Description<textarea id="ds" maxlength="500" rows="3" placeholder="The horse knows what you did. The horse is not angry."></textarea><small>It learns to talk from the name and this, so give it good words.</small></label>
+        <label>First buy, in SOL<input type="text" id="buy" value="0.1" inputmode="decimal"><small id="buyhint"></small></label>
+        <label>After launch<select id="after"><option value="">Watch it get eaten</option><option value="gmgn">Also open GMGN</option><option value="padre">Also open Padre</option></select><small id="afterhint"></small></label>
+        <label>X / Twitter<input type="text" id="tw" maxlength="120" placeholder="@yourcoin"></label>
+        <label>Website<input type="text" id="ws" maxlength="120" placeholder="https://"></label>
+      </div>
+      <ul class="plain dim" style="padding-left:1.1em;gap:6px"><li id="vfee"></li><li>The coin is yours. It launches from your wallet and you are its creator.</li><li>If nobody trades it for a day its eye falls asleep. That happens to the eye, never to the coin, and anyone can wake it.</li><li>This is a memecoin. The site promises nothing about it, and neither should you.</li></ul>
+      <div class="acts"><button type="button" class="b main" id="rev">Review</button><button type="button" class="b" id="air" hidden>Get 1 devnet SOL</button></div>
+      <p class="msg" id="rmsg" role="alert"></p>
+      <div id="review" class="plain" hidden><p><strong id="rvtext"></strong></p><p class="dim" id="rvnote"></p><div class="acts"><button type="button" class="b main" id="go">Feed it</button><button type="button" class="b" id="edit">Change something</button></div></div></fieldset>
+      <div class="steps" id="log" role="log"></div><div id="results" class="plain"></div></div><div class="preview"><label class="bigeye"><span class="iris" id="photo">Choose a<br>picture</span><input type="file" id="img" accept="image/png,image/jpeg,image/webp,image/gif"></label><p class="now">This is the eye it will grow</p><p class="fine">Network: <span id="net">&hellip;</span></p></div></form></main>
+<script src="/feed.js?b=%B%"></script></body></html>
